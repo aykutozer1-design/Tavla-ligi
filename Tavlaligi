@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Tavla Ligi</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f4f4f4; margin:20px;}
+h1 { text-align:center; }
+.card { background:#fff; padding:20px; margin:20px auto; max-width:800px;
+border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.2);}
+table { width:100%; border-collapse:collapse; margin-top:10px;}
+th,td { border:1px solid #ccc; padding:8px; text-align:center;}
+th { background:#eee;}
+.win{background:#d4f5d4;} .lose{background:#f5d4d4;}
+</style>
+</head>
+<body>
+
+<h1>Tavla Ligi</h1>
+
+<div class="card">
+<h2>Yeni Maç Kaydı</h2>
+Kazanan:
+<select id="winner"></select>
+Kaybeden:
+<select id="loser"></select>
+<button onclick="addMatch()">Kaydet</button>
+<button onclick="undoMatch()">Geri Al</button>
+<button onclick="resetAll()">Sıfırla</button>
+</div>
+
+<div class="card">
+<h2>Lig Tablosu</h2>
+<table id="league"></table>
+</div>
+
+<div class="card">
+<h2>Bire Bir Maçlar</h2>
+<table id="h2h"></table>
+</div>
+
+<div class="card">
+<h2>Son Maçlar</h2>
+<ul id="history"></ul>
+</div>
+
+<script>
+const K = 30;
+const players = ["Aykut","Eser","Gongo","Arap","Omer","Cihan"];
+let matches = JSON.parse(localStorage.getItem("matches")||"[]");
+
+const winnerSel = document.getElementById("winner");
+const loserSel = document.getElementById("loser");
+players.forEach(p=>{
+  winnerSel.innerHTML+=`<option>${p}</option>`;
+  loserSel.innerHTML+=`<option>${p}</option>`;
+});
+
+function save(){ localStorage.setItem("matches",JSON.stringify(matches)); }
+
+function addMatch(){
+  let w=winnerSel.value,l=loserSel.value;
+  if(w===l) return alert("Aynı oyuncu olamaz");
+  matches.push({w,l,t:new Date().toLocaleString()});
+  save(); render();
+}
+function undoMatch(){ matches.pop(); save(); render(); }
+function resetAll(){
+  if(confirm("Tüm veriler silinsin mi?")){
+    matches=[]; save(); render();
+  }
+}
+
+function render(){
+  const s={}; players.forEach(p=>s[p]={w:0,l:0});
+  matches.forEach(m=>{s[m.w].w++; s[m.l].l++;});
+
+  let arr = players.map(p=>{
+    let o=s[p].w+s[p].l;
+    let pct=o? (s[p].w/o*100):0;
+    let weight=o/(o+K);
+    let perf=pct*weight;
+    return {p,o,g:s[p].w,m:s[p].l,pct,perf};
+  });
+
+  arr.sort((a,b)=> b.perf-a.perf || b.pct-a.pct || b.o-a.o);
+
+  let html="<tr><th>Oyuncu</th><th>O</th><th>G</th><th>M</th><th>%</th><th>⭐ Performans</th></tr>";
+  arr.forEach(x=>{
+    html+=`<tr>
+<td>${x.p}</td><td>${x.o}</td><td>${x.g}</td><td>${x.m}</td>
+<td>${x.pct.toFixed(1)}</td><td>${x.perf.toFixed(2)}</td></tr>`;
+  });
+  league.innerHTML=html;
+
+  let h="<tr><th></th>"+players.map(p=>`<th>${p}</th>`).join("")+"</tr>";
+  players.forEach(a=>{
+    h+=`<tr><th>${a}</th>`;
+    players.forEach(b=>{
+      if(a===b){h+="<td>-</td>";return;}
+      let w=matches.filter(m=>m.w===a&&m.l===b).length;
+      let l=matches.filter(m=>m.w===b&&m.l===a).length;
+      let c=w>l?"win":(l>w?"lose":"");
+      h+=`<td class="${c}">${w}-${l}</td>`;
+    });
+    h+="</tr>";
+  });
+  h2h.innerHTML=h;
+
+  history.innerHTML = matches.slice(-20).reverse()
+    .map(m=>`<li>${m.t}: ${m.w} - ${m.l}</li>`).join("");
+}
+render();
+</script>
+</body>
+</html>
